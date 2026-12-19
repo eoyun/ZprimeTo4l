@@ -324,7 +324,7 @@ void MergedLeptonHelper::fillElectrons(const pat::ElectronRef& el,
   };
 
   const float eta1stGSF = -( el->deltaEtaSeedClusterTrackAtVtx() - el->superCluster()->seed()->eta() );
-  const float phi1stGSF = reco::reduceRange( -( el->deltaPhiSuperClusterTrackAtVtx() - el->superCluster()->phi() ) );
+  const float phi1stGSF = reco::reducePhiRange( -( el->deltaPhiSuperClusterTrackAtVtx() - el->superCluster()->phi() ) );
 
   const DetId xtal1st = searchClosestXtal(eta1stGSF,phi1stGSF);
 
@@ -334,7 +334,7 @@ void MergedLeptonHelper::fillElectrons(const pat::ElectronRef& el,
     if ( variablesDEtaIn.dEtaInSeed2nd!=std::numeric_limits<float>::max() &&
          variablesDEtaIn.dPhiInSC2nd!=std::numeric_limits<float>::max() ) {
       const float eta2ndGSF = -( variablesDEtaIn.dEtaInSeed2nd - el->superCluster()->seed()->eta() );
-      const float phi2ndGSF = reco::reduceRange( -( variablesDEtaIn.dPhiInSC2nd - el->superCluster()->phi() ) );
+      const float phi2ndGSF = reco::reducePhiRange( -( variablesDEtaIn.dPhiInSC2nd - el->superCluster()->phi() ) );
 
       const DetId xtal2nd = searchClosestXtal(eta2ndGSF,phi2ndGSF);
 

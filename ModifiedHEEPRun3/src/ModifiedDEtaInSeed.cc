@@ -147,9 +147,9 @@ ModifiedDEtaInSeedRun3::variables ModifiedDEtaInSeedRun3::value(const reco::GsfE
     return variables();
 
   const float eta1stGSF = -( aEle.deltaEtaSeedClusterTrackAtVtx() - aEle.superCluster()->seed()->eta() );
-  const float phi1stGSF = reco::reduceRange( -( aEle.deltaPhiSuperClusterTrackAtVtx() - aEle.superCluster()->phi() ) );
+  const float phi1stGSF = reco::reducePhiRange( -( aEle.deltaPhiSuperClusterTrackAtVtx() - aEle.superCluster()->phi() ) );
   const float eta2ndGSF = -( dEtaInSeed2nd - aEle.superCluster()->seed()->eta() );
-  const float phi2ndGSF = reco::reduceRange( -( dPhiInSC2nd - aEle.superCluster()->phi() ) );
+  const float phi2ndGSF = reco::reducePhiRange( -( dPhiInSC2nd - aEle.superCluster()->phi() ) );
 
   // estimate alpha track
   const float dEtaCalo = eta2ndGSF - eta1stGSF;

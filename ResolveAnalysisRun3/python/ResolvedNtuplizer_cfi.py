@@ -19,6 +19,11 @@ resolvedNtuplizer = cms.EDAnalyzer('ResolvedNtuplizer',
     # input-MiniAOD electrons -> always -999 here).
     modEcalIso      = cms.InputTag('ModifiedEcalRecHitIsolationScone2nd', 'EcalRecHitIso'),
     modEcalIsoRun3  = cms.InputTag('ModifiedEcalRecHitIsolationSconeRun32nd', 'EcalRecHitIso'),
+    # Run3 track iso (2nd track removed with the Run3 selection); modTrkIso stays the old producer
+    modTrkIsoRun3   = cms.InputTag('modifiedHEEPIDVarValueMapsRun32nd', 'eleTrkPtIso'),
+    # 2nd (additional) track kinematics: producer modules providing eleAddGsfTrk/eleAddPackedCand
+    addTrkModule        = cms.string('modifiedHEEPIDVarValueMapsRun32nd'),        # what Run3 ID uses
+    addTrkNoPtCutModule = cms.string('modifiedHEEPIDVarValueMapsRun3NoPtCut2nd'), # addTrkMinPt=0 (diag)
     generator       = cms.InputTag('generator'),
     genptc          = cms.InputTag('prunedGenParticles'),   # hard-process gen lepton(e/mu) 저장용
     pileupSummary   = cms.InputTag('slimmedAddPileupInfo'),

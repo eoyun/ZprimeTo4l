@@ -16,7 +16,10 @@ import FWCore.ParameterSet.Config as cms
 #   ZprimeTo4l.ModifiedHEEPRun3.ModifiedEcalRecHitIsolationScone_cfi
 # Insert the returned sequence in the path AFTER process.egammaPostRecoSeq.
 
-def setupModHeepSecondInstances(process, eleSrc='slimmedElectrons'):
+def setupModHeepSecondInstances(process, eleSrc='slimmedElectrons', withNoPtCutDiag=True):
+    """withNoPtCutDiag: also run a diagnostic Run3 instance with addTrkMinPt=0, so the ntuple
+    stores the best 2nd-track candidate passing every other selection (electron_addTrkNoPtCut*).
+    It costs extra vertex fits per electron (low-pT tracks enter); turn off for large data runs."""
     ele = cms.InputTag(eleSrc)
 
     # old ModifiedHEEP: track-side variables (eleTrkPtIso, dPerpIn, addGsfTrk, ...)
@@ -41,8 +44,18 @@ def setupModHeepSecondInstances(process, eleSrc='slimmedElectrons'):
         dEtaInSeed2nd    = cms.InputTag('modifiedHEEPIDVarValueMapsRun32nd', 'dEtaInSeed2nd'),
         dPhiInSC2nd      = cms.InputTag('modifiedHEEPIDVarValueMapsRun32nd', 'dPhiInSC2nd'))
 
-    return cms.Sequence(
+    seq = cms.Sequence(
         process.modifiedHEEPIDVarValueMaps2nd
         + process.ModifiedEcalRecHitIsolationScone2nd
         + process.modifiedHEEPIDVarValueMapsRun32nd
         + process.ModifiedEcalRecHitIsolationSconeRun32nd)
+
+    if withNoPtCutDiag:
+        base = process.ModifiedHEEPIDVarValueMapsRun3
+        process.modifiedHEEPIDVarValueMapsRun3NoPtCut2nd = base.clone(
+            elesMiniAOD  = ele,
+            trkIsoConfig = base.trkIsoConfig.clone(
+                barrelCuts = base.trkIsoConfig.barrelCuts.clone(addTrkMinPt = 0.),
+                endcapCuts = base.trkIsoConfig.endcapCuts.clone(addTrkMinPt = 0.)))
+        seq += process.modifiedHEEPIDVarValueMapsRun3NoPtCut2nd
+    return seq

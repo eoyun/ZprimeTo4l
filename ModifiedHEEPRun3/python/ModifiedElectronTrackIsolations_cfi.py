@@ -10,7 +10,8 @@ _defaultCuts = cms.PSet(
     dPhi2nd=cms.double(0.05),
     maxDZ=cms.double(0.1),
     maxDPtPt=cms.double(0.1),
-    addTrkMinPt=cms.double(10.0),
+    addTrkMinPt=cms.double(5.0),   # 2nd (additional) track pT threshold; was 10.0, lowered 2026-12-03
+                                   # (tag 2026-12-03_trkIso10_addTrkPt5, see MODHEEP_RUN3_CUTS.md)
     addTrkDR2=cms.double(0.4),
     addTrkREguard=cms.double(0.001),
     addTrkHoE=cms.double(0.1),

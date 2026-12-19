@@ -1,0 +1,15 @@
+ZZ                 1.390e+00 +- 7.001e-04 pb
+WZ                 4.924e+00 +- 2.370e-03 pb
+WW                 1.179e+01 +- 4.216e-03 pb
+DY_Jets            6.669e+03 +- 3.772e+01 pb
+W_Jets             6.906e+04 +- 3.807e+02 pb
+TT_LL              7.621e+02 +- 1.345e-01 pb
+TT_semiL           7.621e+02 +- 1.345e-01 pb
+TW                 3.599e+01 +- 1.292e-02 pb
+TbarW              3.605e+01 +- 1.296e-02 pb
+TW_semi            3.599e+01 +- 1.292e-02 pb
+TbarW_semi         3.605e+01 +- 1.296e-02 pb
+TBbar-t-channel    3.860e+01 +- 1.084e-01 pb
+TbarB-t-channel    2.334e+01 +- 5.875e-02 pb
+TBbar-s-channel    2.278e+00 +- 3.713e-04 pb
+TbarB-s-channel    1.430e+00 +- 2.970e-04 pb

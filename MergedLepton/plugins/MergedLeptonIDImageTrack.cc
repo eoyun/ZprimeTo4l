@@ -589,7 +589,7 @@ void MergedLeptonIDImageTrack::analyze(const edm::Event& iEvent, const edm::Even
     //calculate 1st and 2nd ele position
     //
    // float eta_1st = seedPosition.eta() - electron.deltaEtaSeedClusterTrackAtCalo();
-   // float phi_1st = reco::reduceRange( seedPosition.phi() - electron.deltaPhiSeedClusterTrackAtCalo());
+   // float phi_1st = reco::reducePhiRange( seedPosition.phi() - electron.deltaPhiSeedClusterTrackAtCalo());
 
     auto beamSpot = beamSpotHandle.product();
 
@@ -606,7 +606,7 @@ void MergedLeptonIDImageTrack::analyze(const edm::Event& iEvent, const edm::Even
 
 
     //float eta_2nd = -( dEtaInSeed2nd - electron.superCluster()->seed()->eta() );
-    //float phi_2nd = reco::reduceRange( -( dPhiInSeed2nd - electron.superCluster()->phi() ) );  
+    //float phi_2nd = reco::reducePhiRange( -( dPhiInSeed2nd - electron.superCluster()->phi() ) );  
     if ( (addGsfTrk==orgGsfTrk || std::sqrt( dPhiInSeed2nd * dPhiInSeed2nd + dEtaInSeed2nd * dEtaInSeed2nd ) > 0.1 ) && addPackedCand.isNonnull() ){
     //if ( (addGsfTrk==orgGsfTrk) && addPackedCand.isNonnull() ){
       addTrk = addPackedCand->bestTrack();
@@ -630,10 +630,10 @@ void MergedLeptonIDImageTrack::analyze(const edm::Event& iEvent, const edm::Even
     //if(addTrk == orgGsfTrk.get()) isAddTrk = 0;
     else {
       isAddTrk = 1;
-      //dPhi.push_back(reco::reduceRange(seedPosition.phi()-addTrk.phi()));
+      //dPhi.push_back(reco::reducePhiRange(seedPosition.phi()-addTrk.phi()));
       //dEta.push_back(seedPosition.eta()-addTrk.eta());
       eta2nd = -( dEtaInSeed2nd - electron.superCluster()->seed()->eta() );
-      phi2nd = reco::reduceRange( -( dPhiInSeed2nd - electron.superCluster()->seed()->phi() ) );       
+      phi2nd = reco::reducePhiRange( -( dPhiInSeed2nd - electron.superCluster()->seed()->phi() ) );       
 
       dPhi.push_back(dPhiInSeed2nd);
       dEta.push_back(dEtaInSeed2nd);

@@ -27,6 +27,8 @@
 #include "DataFormats/VertexReco/interface/VertexFwd.h"
 #include "DataFormats/BeamSpot/interface/BeamSpot.h"
 #include "DataFormats/GsfTrackReco/interface/GsfTrackFwd.h"
+#include "DataFormats/GsfTrackReco/interface/GsfTrack.h"
+#include "DataFormats/PatCandidates/interface/PackedCandidate.h"
 #include "DataFormats/Common/interface/ValueMap.h"
 #include "DataFormats/Common/interface/TriggerResults.h"
 #include "FWCore/Common/interface/TriggerNames.h"
@@ -94,6 +96,10 @@ private:
   std::map<std::string, edm::EDGetTokenT<edm::ValueMap<float>>> modTokens_;
   edm::EDGetTokenT<edm::ValueMap<float>> ecalIsoToken_;
   edm::EDGetTokenT<edm::ValueMap<float>> ecalIsoRun3Token_;
+  edm::EDGetTokenT<edm::ValueMap<float>> trkIsoRun3Token_;
+  // 2nd (additional) track: Run3 ID instance and no-pT-cut diagnostic instance
+  edm::EDGetTokenT<edm::ValueMap<reco::GsfTrackRef>>        addTrkGsfToken_, addTrkNoPtGsfToken_;
+  edm::EDGetTokenT<edm::ValueMap<pat::PackedCandidateRef>>  addTrkCandToken_, addTrkNoPtCandToken_;
 
   // skim / 저장 기준
   const double muPtMinStore_, muEtaMaxStore_, eleEtaMaxStore_, eleGapLo_, eleGapHi_;
@@ -127,7 +133,13 @@ private:
                      ele_dr03TkSumPt_, ele_dr03EcalIso_, ele_dr03HcalIso_, ele_dxy_, ele_dz_;
   // electron modified ValueMap (map: branch 이름 → 값 배열) + ecal iso
   std::map<std::string, std::vector<float>> ele_modBuf_;
-  std::vector<float> ele_modEcalHcalIso_, ele_modEcalHcalIsoRun3_;
+  std::vector<float> ele_modEcalHcalIso_, ele_modEcalHcalIsoRun3_, ele_modTrkIsoRun3_;
+  std::vector<float> ele_addTrkPt_, ele_addTrkEta_, ele_addTrkPhi_,
+                     ele_addTrkNoPtPt_, ele_addTrkNoPtEta_, ele_addTrkNoPtPhi_;
+  std::vector<float> ele_addTrkPtMode_, ele_addTrkEtaMode_, ele_addTrkPhiMode_,
+                     ele_addTrkNoPtPtMode_, ele_addTrkNoPtEtaMode_, ele_addTrkNoPtPhiMode_;
+  std::vector<float> ele_gsfPt_, ele_gsfEta_, ele_gsfPhi_, ele_gsfPtMode_, ele_gsfEtaMode_, ele_gsfPhiMode_;
+  std::vector<int>   ele_addTrkSrc_, ele_addTrkNoPtSrc_;
 
   // trigger
   std::vector<float> trig_pt_, trig_eta_, trig_phi_;
@@ -157,6 +169,11 @@ ResolvedNtuplizer::ResolvedNtuplizer(const edm::ParameterSet& iConfig) :
   metFilterList_(iConfig.getParameter<std::vector<std::string>>("METfilterList")),
   ecalIsoToken_(consumes<edm::ValueMap<float>>(iConfig.getParameter<edm::InputTag>("modEcalIso"))),
   ecalIsoRun3Token_(consumes<edm::ValueMap<float>>(iConfig.getParameter<edm::InputTag>("modEcalIsoRun3"))),
+  trkIsoRun3Token_(consumes<edm::ValueMap<float>>(iConfig.getParameter<edm::InputTag>("modTrkIsoRun3"))),
+  addTrkGsfToken_(consumes<edm::ValueMap<reco::GsfTrackRef>>(edm::InputTag(iConfig.getParameter<std::string>("addTrkModule"), "eleAddGsfTrk"))),
+  addTrkNoPtGsfToken_(consumes<edm::ValueMap<reco::GsfTrackRef>>(edm::InputTag(iConfig.getParameter<std::string>("addTrkNoPtCutModule"), "eleAddGsfTrk"))),
+  addTrkCandToken_(consumes<edm::ValueMap<pat::PackedCandidateRef>>(edm::InputTag(iConfig.getParameter<std::string>("addTrkModule"), "eleAddPackedCand"))),
+  addTrkNoPtCandToken_(consumes<edm::ValueMap<pat::PackedCandidateRef>>(edm::InputTag(iConfig.getParameter<std::string>("addTrkNoPtCutModule"), "eleAddPackedCand"))),
   muPtMinStore_(iConfig.getParameter<double>("muPtMinStore")),
   muEtaMaxStore_(iConfig.getParameter<double>("muEtaMaxStore")),
   eleEtaMaxStore_(iConfig.getParameter<double>("eleEtaMaxStore")),
@@ -244,6 +261,27 @@ void ResolvedNtuplizer::beginJob() {
   tree_->Branch(sch::ele::ecalDriven, &ele_ecalDriven_);
   tree_->Branch(sch::ele::modEcalHcalIso, &ele_modEcalHcalIso_);
   tree_->Branch(sch::ele::modEcalHcalIsoRun3, &ele_modEcalHcalIsoRun3_);
+  tree_->Branch(sch::ele::modTrkIsoRun3, &ele_modTrkIsoRun3_);
+  tree_->Branch(sch::ele::addTrkPt, &ele_addTrkPt_);
+  tree_->Branch(sch::ele::addTrkEta, &ele_addTrkEta_);
+  tree_->Branch(sch::ele::addTrkPhi, &ele_addTrkPhi_);
+  tree_->Branch(sch::ele::addTrkSrc, &ele_addTrkSrc_);
+  tree_->Branch(sch::ele::addTrkNoPtCutPt, &ele_addTrkNoPtPt_);
+  tree_->Branch(sch::ele::addTrkNoPtCutEta, &ele_addTrkNoPtEta_);
+  tree_->Branch(sch::ele::addTrkNoPtCutPhi, &ele_addTrkNoPtPhi_);
+  tree_->Branch(sch::ele::addTrkNoPtCutSrc, &ele_addTrkNoPtSrc_);
+  tree_->Branch(sch::ele::addTrkPtMode, &ele_addTrkPtMode_);
+  tree_->Branch(sch::ele::addTrkEtaMode, &ele_addTrkEtaMode_);
+  tree_->Branch(sch::ele::addTrkPhiMode, &ele_addTrkPhiMode_);
+  tree_->Branch(sch::ele::addTrkNoPtCutPtMode, &ele_addTrkNoPtPtMode_);
+  tree_->Branch(sch::ele::addTrkNoPtCutEtaMode, &ele_addTrkNoPtEtaMode_);
+  tree_->Branch(sch::ele::addTrkNoPtCutPhiMode, &ele_addTrkNoPtPhiMode_);
+  tree_->Branch(sch::ele::gsfPt, &ele_gsfPt_);
+  tree_->Branch(sch::ele::gsfEta, &ele_gsfEta_);
+  tree_->Branch(sch::ele::gsfPhi, &ele_gsfPhi_);
+  tree_->Branch(sch::ele::gsfPtMode, &ele_gsfPtMode_);
+  tree_->Branch(sch::ele::gsfEtaMode, &ele_gsfEtaMode_);
+  tree_->Branch(sch::ele::gsfPhiMode, &ele_gsfPhiMode_);
   for (const auto& mv : kModVMs)
     tree_->Branch(mv.branch, &ele_modBuf_[mv.branch]);  // map 값 주소 고정
 
@@ -281,7 +319,12 @@ void ResolvedNtuplizer::clearBuffers() {
   ele_hOverE_.clear(); ele_sigmaIeta_.clear(); ele_dEtaInSeed_.clear();
   ele_dPhiIn_.clear(); ele_e2x5_.clear(); ele_e5x5_.clear(); ele_dr03TkSumPt_.clear();
   ele_dr03EcalIso_.clear(); ele_dr03HcalIso_.clear(); ele_dxy_.clear(); ele_dz_.clear();
-  ele_modEcalHcalIso_.clear(); ele_modEcalHcalIsoRun3_.clear();
+  ele_modEcalHcalIso_.clear(); ele_modEcalHcalIsoRun3_.clear(); ele_modTrkIsoRun3_.clear();
+  ele_addTrkPt_.clear(); ele_addTrkEta_.clear(); ele_addTrkPhi_.clear(); ele_addTrkSrc_.clear();
+  ele_addTrkNoPtPt_.clear(); ele_addTrkNoPtEta_.clear(); ele_addTrkNoPtPhi_.clear(); ele_addTrkNoPtSrc_.clear();
+  ele_addTrkPtMode_.clear(); ele_addTrkEtaMode_.clear(); ele_addTrkPhiMode_.clear();
+  ele_addTrkNoPtPtMode_.clear(); ele_addTrkNoPtEtaMode_.clear(); ele_addTrkNoPtPhiMode_.clear();
+  ele_gsfPt_.clear(); ele_gsfEta_.clear(); ele_gsfPhi_.clear(); ele_gsfPtMode_.clear(); ele_gsfEtaMode_.clear(); ele_gsfPhiMode_.clear();
   for (auto& kv : ele_modBuf_) kv.second.clear();
 
   trig_pt_.clear(); trig_eta_.clear(); trig_phi_.clear(); trig_filterBits_.clear();
@@ -418,12 +461,41 @@ void ResolvedNtuplizer::analyze(const edm::Event& iEvent, const edm::EventSetup&
   for (const auto& mv : kModVMs) iEvent.getByToken(modTokens_[mv.branch], modH[mv.branch]);
   edm::Handle<edm::ValueMap<float>> ecalIsoH; iEvent.getByToken(ecalIsoToken_, ecalIsoH);
   edm::Handle<edm::ValueMap<float>> ecalIsoRun3H; iEvent.getByToken(ecalIsoRun3Token_, ecalIsoRun3H);
+  edm::Handle<edm::ValueMap<float>> trkIsoRun3H; iEvent.getByToken(trkIsoRun3Token_, trkIsoRun3H);
+  edm::Handle<edm::ValueMap<reco::GsfTrackRef>> addTrkGsfH, addTrkNoPtGsfH;
+  edm::Handle<edm::ValueMap<pat::PackedCandidateRef>> addTrkCandH, addTrkNoPtCandH;
+  iEvent.getByToken(addTrkGsfToken_, addTrkGsfH);     iEvent.getByToken(addTrkCandToken_, addTrkCandH);
+  iEvent.getByToken(addTrkNoPtGsfToken_, addTrkNoPtGsfH); iEvent.getByToken(addTrkNoPtCandToken_, addTrkNoPtCandH);
 
   // ValueMap 안전 읽기: 없거나 ref 미포함이면 sentinel(-999).
   auto readVM = [](const edm::Handle<edm::ValueMap<float>>& h,
                    const edm::RefToBase<pat::Electron>& ref) -> float {
     if (!h.isValid() || !h->contains(ref.id())) return sch::kMissing;
     return (*h)[ref];
+  };
+
+  // 2nd track the producer would use (same precedence as ModifiedHEEPIDValueMapProducer):
+  // extra GSF track if it differs from the electron's own, otherwise the packed candidate.
+  // src: 1 GSF, 2 packed cand, 0 none, -1 ValueMaps unavailable (values = sentinel).
+  // pt/eta/phi = track mean (GSF) or bestTrack (packed cand); *Mode = GSF mode (GSF only, else sentinel)
+  struct AddTrk { float pt = sch::kMissing, eta = sch::kMissing, phi = sch::kMissing;
+                  float ptMode = sch::kMissing, etaMode = sch::kMissing, phiMode = sch::kMissing; int src = -1; };
+  auto readAddTrk = [](const edm::Handle<edm::ValueMap<reco::GsfTrackRef>>& hg,
+                       const edm::Handle<edm::ValueMap<pat::PackedCandidateRef>>& hc,
+                       const edm::RefToBase<pat::Electron>& ref, const pat::Electron& el) {
+    AddTrk a;
+    if (!hg.isValid() || !hc.isValid() || !hg->contains(ref.id()) || !hc->contains(ref.id())) return a;
+    a.src = 0;
+    const reco::GsfTrackRef g = (*hg)[ref];
+    const pat::PackedCandidateRef c = (*hc)[ref];
+    if (g.isNonnull() && g != el.gsfTrack()) {
+      a.src = 1; a.pt = g->pt(); a.eta = g->eta(); a.phi = g->phi();
+      a.ptMode = g->ptMode(); a.etaMode = g->etaMode(); a.phiMode = g->phiMode();
+    } else if (c.isNonnull() && c->bestTrack() != nullptr) {
+      const reco::Track* t = c->bestTrack();
+      a.src = 2; a.pt = t->pt(); a.eta = t->eta(); a.phi = t->phi();
+    }
+    return a;
   };
 
   // 저장할 electron index(acceptance) 먼저 수집 (addGsfIdx 계산용)
@@ -487,11 +559,22 @@ void ResolvedNtuplizer::analyze(const edm::Event& iEvent, const edm::EventSetup&
     ele_missingHits_.push_back(e.gsfTrack()->hitPattern().numberOfLostHits(reco::HitPattern::MISSING_INNER_HITS));
     ele_dxy_.push_back(e.gsfTrack()->dxy(pv.position()));
     ele_dz_.push_back(e.gsfTrack()->dz(pv.position()));
+    // electron's own GSF track (mean and mode)
+    const reco::GsfTrackRef gt = e.gsfTrack();
+    ele_gsfPt_.push_back(gt->pt());         ele_gsfEta_.push_back(gt->eta());         ele_gsfPhi_.push_back(gt->phi());
+    ele_gsfPtMode_.push_back(gt->ptMode()); ele_gsfEtaMode_.push_back(gt->etaMode()); ele_gsfPhiMode_.push_back(gt->phiMode());
     ele_ecalDriven_.push_back(e.ecalDrivenSeed() ? 1 : 0);
 
     // --- modified 변수 (ValueMap; 없으면 sentinel) ---
     ele_modEcalHcalIso_.push_back(readVM(ecalIsoH, eref));
     ele_modEcalHcalIsoRun3_.push_back(readVM(ecalIsoRun3H, eref));
+    ele_modTrkIsoRun3_.push_back(readVM(trkIsoRun3H, eref));
+    const AddTrk at  = readAddTrk(addTrkGsfH, addTrkCandH, eref, e);
+    const AddTrk atn = readAddTrk(addTrkNoPtGsfH, addTrkNoPtCandH, eref, e);
+    ele_addTrkPt_.push_back(at.pt);   ele_addTrkEta_.push_back(at.eta);   ele_addTrkPhi_.push_back(at.phi);   ele_addTrkSrc_.push_back(at.src);
+    ele_addTrkNoPtPt_.push_back(atn.pt); ele_addTrkNoPtEta_.push_back(atn.eta); ele_addTrkNoPtPhi_.push_back(atn.phi); ele_addTrkNoPtSrc_.push_back(atn.src);
+    ele_addTrkPtMode_.push_back(at.ptMode); ele_addTrkEtaMode_.push_back(at.etaMode); ele_addTrkPhiMode_.push_back(at.phiMode);
+    ele_addTrkNoPtPtMode_.push_back(atn.ptMode); ele_addTrkNoPtEtaMode_.push_back(atn.etaMode); ele_addTrkNoPtPhiMode_.push_back(atn.phiMode);
     for (const auto& mv : kModVMs)
       ele_modBuf_[mv.branch].push_back(readVM(modH[mv.branch], eref));
   }

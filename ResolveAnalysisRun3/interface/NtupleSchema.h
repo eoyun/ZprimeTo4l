@@ -12,7 +12,7 @@
 namespace raRun3 {
 namespace schema {
 
-constexpr int kVersion = 7;  // v3: electron scale/smearing 후단(correctionlib) 적용 →
+constexpr int kVersion = 9;  // v3: electron scale/smearing 후단(correctionlib) 적용 →
                              //     ntuplizer 는 raw + 보정입력(r9,seedGain)만 저장(corr 제거)
                              // v4: 표준 HEEP V70 pass/bitmap 추가 (modified HEEP 대조용)
                              // v5: hard-process final-state gen lepton(e/mu) 저장 (gen 매칭은 후처리)
@@ -21,6 +21,15 @@ constexpr int kVersion = 7;  // v3: electron scale/smearing 후단(correctionlib
 // v7: modified ECAL iso values read from 2nd-instance producers keyed on the post-reco
 //     slimmedElectrons (v6 and earlier: electron_modEcalHcalIso was always -999 because the
 //     ValueMap was keyed on the input-MiniAOD electrons); electron_modEcalHcalIsoRun3 added.
+//     2nd (additional) track kinematics added: electron_addTrk* = the track the Run3 ID uses
+//     (Run3 selection, addTrkMinPt as configured), electron_addTrkNoPtCut* = best candidate of
+//     the same selection with addTrkMinPt=0 (diagnostic). *Src: 0 none, 1 GSF, 2 packed cand,
+//     -1 ValueMap unavailable.
+// v8: electron_modTrkIsoRun3 = Run3 producer eleTrkPtIso (2nd track removed with the Run3
+//     selection, addTrkMinPt 5 GeV); electron_modTrkIso stays the old producer (10 GeV).
+// v9: electron's own GSF track kinematics, mean (electron_gsfPt/Eta/Phi) and mode
+//     (electron_gsfPtMode/EtaMode/PhiMode); 2nd-track mode kinematics electron_addTrk*Mode and
+//     electron_addTrkNoPtCut*Mode (filled only when *Src==1 GSF; packed cand -> -999).
 
 // ---- event 스칼라 ----
 namespace ev {
@@ -79,6 +88,13 @@ constexpr const char* energyRaw   = "electron_energyRaw";   // energy()
 constexpr const char* etaSC       = "electron_etaSC";       // supercluster eta (acceptance + 보정 입력 ScEta)
 constexpr const char* r9          = "electron_r9";          // full5x5_r9 (보정 입력 + shower shape)
 constexpr const char* seedGain    = "electron_seedGain";    // seed 결정체 gain(12/6/1) (보정 입력)
+// electron 자신의 GSF track: mean (pt/eta/phi) 와 mode (ptMode/etaMode/phiMode)
+constexpr const char* gsfPt       = "electron_gsfPt";
+constexpr const char* gsfEta      = "electron_gsfEta";
+constexpr const char* gsfPhi      = "electron_gsfPhi";
+constexpr const char* gsfPtMode   = "electron_gsfPtMode";
+constexpr const char* gsfEtaMode  = "electron_gsfEtaMode";
+constexpr const char* gsfPhiMode  = "electron_gsfPhiMode";
 // ID 결과
 constexpr const char* passModHeep   = "electron_passModHeep";   // electronID(...)
 constexpr const char* modHeepBitmap = "electron_modHeepBitmap"; // userInt(...) 12-bit
@@ -103,8 +119,26 @@ constexpr const char* dz            = "electron_dz";
 constexpr const char* ecalDriven    = "electron_ecalDriven";       // [bit11]
 // --- modified-HEEP study: modified 변수 (ModifiedHEEP ValueMap; 없으면 -999 sentinel) ---
 constexpr const char* modTrkIso        = "electron_modTrkIso";        // eleTrkPtIso [bit7]
+constexpr const char* modTrkIsoRun3    = "electron_modTrkIsoRun3";    // Run3 eleTrkPtIso [Run3 bit7]
 constexpr const char* modEcalHcalIso   = "electron_modEcalHcalIso";   // EcalRecHitIso [bit8]
 constexpr const char* modEcalHcalIsoRun3 = "electron_modEcalHcalIsoRun3"; // Run3 EcalRecHitIso [Run3 bit8]
+// 2nd (additional) track used by the Run3 modified HEEP (Run3 2nd-instance producer)
+constexpr const char* addTrkPt          = "electron_addTrkPt";
+constexpr const char* addTrkEta         = "electron_addTrkEta";
+constexpr const char* addTrkPhi         = "electron_addTrkPhi";
+constexpr const char* addTrkSrc         = "electron_addTrkSrc";         // 0 none 1 GSF 2 packed -1 n/a
+// GSF mode kinematics of the 2nd track (Src==1 only; otherwise -999). addTrkPt/Eta/Phi = mean
+constexpr const char* addTrkPtMode      = "electron_addTrkPtMode";
+constexpr const char* addTrkEtaMode     = "electron_addTrkEtaMode";
+constexpr const char* addTrkPhiMode     = "electron_addTrkPhiMode";
+// same selection without the pT threshold (diagnostic instance, addTrkMinPt=0)
+constexpr const char* addTrkNoPtCutPt   = "electron_addTrkNoPtCutPt";
+constexpr const char* addTrkNoPtCutEta  = "electron_addTrkNoPtCutEta";
+constexpr const char* addTrkNoPtCutPhi  = "electron_addTrkNoPtCutPhi";
+constexpr const char* addTrkNoPtCutSrc  = "electron_addTrkNoPtCutSrc";
+constexpr const char* addTrkNoPtCutPtMode  = "electron_addTrkNoPtCutPtMode";
+constexpr const char* addTrkNoPtCutEtaMode = "electron_addTrkNoPtCutEtaMode";
+constexpr const char* addTrkNoPtCutPhiMode = "electron_addTrkNoPtCutPhiMode";
 constexpr const char* union5x5covIeIe  = "electron_union5x5covIeIe";
 constexpr const char* union5x5covIeIp  = "electron_union5x5covIeIp";
 constexpr const char* union5x5covIpIp  = "electron_union5x5covIpIp";

@@ -1,0 +1,28 @@
+# One job per (dataset, chunk) of ../../common/condor/jobs.txt. Outputs: out/<dataset>/<chunk>.root
+# Submit with ./submit.sh (creates out/ and logs/), then ../../common/condor/merge.sh
+# Do not edit the transferred sources while jobs are idle: they are copied when each job starts.
+universe                = vanilla
+executable              = ../../common/condor/job.sh
+arguments               = $(dataset) $(chunk)
+# merged-muon ID model year: condor_submit year=2025 submit.sub (default 2024)
+environment             = "MERGED_YEAR=$(year:2024)"
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = ../analyze.py, ../cuts.py, ../Selection3Mu.h, ../../common/anatools.py, ../../common/samples.py, ../../common/samples.yaml, ../../common/MuonTools.h, ../../common/MergedMuBDT.h, ../../../../data/$(year:2024)_MergedMuon.json, ../../common/condor/chunks/$(chunk).txt
+transfer_output_files   = $(chunk).root
+transfer_output_remaps  = "$(chunk).root = out/$(dataset)/$(chunk).root"
+x509userproxy           = /u/user/eoyun/proxy.cert
+use_x509userproxy       = true
+
+output                  = logs/$(chunk).out
+error                   = logs/$(chunk).err
+log                     = logs/$(chunk).log
+
+request_cpus            = 1
+request_memory          = 3072
+requirements            = (OpSysMajorVer == 9)
+periodic_hold           = (JobStatus == 2) && (time() - EnteredCurrentStatus > 6*3600)
+periodic_hold_reason    = "analyze.py running > 6h (possible hang)"
+
+queue dataset, chunk from ../../common/condor/jobs.txt

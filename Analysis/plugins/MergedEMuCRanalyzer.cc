@@ -1099,8 +1099,8 @@ void MergedEMuCRanalyzer::analyze(const edm::Event& iEvent, const edm::EventSetu
 
     const float u5x5Eta = estimateU5x5Eta(aEle);
 
-    const float phi1stGSF = reco::reduceRange( -( aEle->deltaPhiSuperClusterTrackAtVtx() - aEle->superCluster()->phi() ) );
-    const float u5x5Phi = reco::reduceRange( (*union5x5dPhiInHandle)[aEle] + phi1stGSF );
+    const float phi1stGSF = reco::reducePhiRange( -( aEle->deltaPhiSuperClusterTrackAtVtx() - aEle->superCluster()->phi() ) );
+    const float u5x5Phi = reco::reducePhiRange( (*union5x5dPhiInHandle)[aEle] + phi1stGSF );
 
     return math::PtEtaPhiMLorentzVector(estimateU5x5Et(aEle),u5x5Eta,u5x5Phi,0.);
   };

@@ -11,7 +11,10 @@ struct IsolationMuon {
   double eta = 0., phi = 0., vz = 0., rawIso = 0.;
   double innerEta = 0., innerPhi = 0., innerVz = 0., innerDxyBS = 0.;
   double innerPt = 0., tunePt = 0.;
-  bool isoValid = false, tracksValid = false, inResolvedPool = false;
+  bool isoValid = false, tracksValid = false;
+  bool highPtId = false;         // HighPt OR TrackerHighPt at the PV; no acceptance.
+  bool inResolvedPool = false;   // highPtId + TuneP pT / |eta| acceptance.
+  bool inMergedPool = false;     // highPtId + reco pT / |eta| acceptance.
 };
 struct IsolationResult {
   double sumPt = -999.;
@@ -19,24 +22,37 @@ struct IsolationResult {
   bool valid = false;
 };
 
-// Same cone, inclusive boundaries and SIGNED dxy as Run-2 checkIso.
-// resolvedPool=true: acceptance + HighPt/TrackerHighPt pool from ResolvedMuCRanalyzer.
-// false: all track-valid companions, matching MergedMuon/MuonJpsi study inputs.
+// Companion pools of the eligible neighbor whose inner-track pT is subtracted.
+// Study:    HighPt/TrkHighPt ID only (MergedLepton MuonTrackIsolation.h before its
+//           acceptance cut was added; it now matches Resolved).
+// Resolved: Analysis ResolvedMuCRanalyzer (TuneP pT >= min, |eta| <= max).
+// Merged:   Analysis MergedMuCRanalyzer (reco pT >= min, |eta| <= max).
+enum class IsoPool { Study, Resolved, Merged };
+
+inline bool inPool(const IsolationMuon& mu, IsoPool pool) {
+  switch (pool) {
+    case IsoPool::Study: return mu.highPtId;
+    case IsoPool::Resolved: return mu.inResolvedPool;
+    case IsoPool::Merged: return mu.inMergedPool;
+  }
+  return false;
+}
+
+// Same cone, inclusive boundaries and |dxy(BS)| as reco isolationR03 (TrackExtractor).
 inline IsolationResult modifiedIsolation(const std::vector<IsolationMuon>& muons,
-                                         std::size_t self, bool beamSpotValid,
-                                         bool resolvedPool) {
+                                         std::size_t self, bool beamSpotValid, IsoPool pool) {
   const auto& mu = muons.at(self);
   if (!beamSpotValid || !mu.isoValid) return {};
   IsolationResult result{mu.rawIso, -1, true};
   double highestPt = -1.;
   for (std::size_t j = 0; j < muons.size(); ++j) {
     const auto& other = muons[j];
-    if (j == self || !other.tracksValid || (resolvedPool && !other.inResolvedPool)) continue;
+    if (j == self || !other.tracksValid || !inPool(other, pool)) continue;
     const double dphi = std::remainder(mu.phi - other.innerPhi, 2. * std::acos(-1.));
     const double deta = mu.eta - other.innerEta;
     const double dr2 = deta * deta + dphi * dphi;
     if (dr2 > 0.09 || dr2 < 0.0001 || std::abs(mu.vz - other.innerVz) > 0.2 ||
-        other.innerDxyBS > 0.1) continue;
+        std::abs(other.innerDxyBS) > 0.1) continue;
     if (other.tunePt > highestPt) {
       highestPt = other.tunePt;
       result.neighborIndex = static_cast<int>(j);

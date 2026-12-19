@@ -601,7 +601,7 @@ void MergedLeptonIDImageBarrel::analyze(const edm::Event& iEvent, const edm::Eve
     //calculate first and 2nd ele position
     //
    // float eta_first = seedPosition.eta() - electron.deltaEtaSeedClusterTrackAtCalo();
-   // float phi_first = reco::reduceRange( seedPosition.phi() - electron.deltaPhiSeedClusterTrackAtCalo());
+   // float phi_first = reco::reducePhiRange( seedPosition.phi() - electron.deltaPhiSeedClusterTrackAtCalo());
 
     auto beamSpot = beamSpotHandle.product();
 
@@ -618,7 +618,7 @@ void MergedLeptonIDImageBarrel::analyze(const edm::Event& iEvent, const edm::Eve
 
 
     //float eta_2nd = -( dEtaInSeed2nd - electron.superCluster()->seed()->eta() );
-    //float phi_2nd = reco::reduceRange( -( dPhiInSeed2nd - electron.superCluster()->phi() ) );  
+    //float phi_2nd = reco::reducePhiRange( -( dPhiInSeed2nd - electron.superCluster()->phi() ) );  
     //if ( (addGsfTrk==orgGsfTrk || std::sqrt( dPhiInSeed2nd * dPhiInSeed2nd + dEtaInSeed2nd * dEtaInSeed2nd ) > 0.1 ) && addPackedCand.isNonnull() ){
     if ( (addGsfTrk==orgGsfTrk) && addPackedCand.isNonnull() ){
       addTrk = addPackedCand->bestTrack();
@@ -653,7 +653,7 @@ void MergedLeptonIDImageBarrel::analyze(const edm::Event& iEvent, const edm::Eve
     } 
 
     //eta_2nd = -( dEtaInSeed2nd - electron.superCluster()->seed()->eta() );
-    //phi_2nd = reco::reduceRange( -( dPhiInSeed2nd - electron.superCluster()->phi() ) );       
+    //phi_2nd = reco::reducePhiRange( -( dPhiInSeed2nd - electron.superCluster()->phi() ) );       
     if (orgGsfTrk.get()->pt() < 20 || addTrk->pt() < 10) continue;
     dPhi.push_back(electron.deltaPhiSeedClusterTrackAtCalo());
     dEta.push_back(electron.deltaEtaSeedClusterTrackAtCalo());
@@ -661,7 +661,7 @@ void MergedLeptonIDImageBarrel::analyze(const edm::Event& iEvent, const edm::Eve
     if(addTrk == orgGsfTrk.get()) isAddTrk = 0;
     else {
       isAddTrk = 1;
-      //dPhi.push_back(reco::reduceRange(seedPosition.phi()-addTrk.phi()));
+      //dPhi.push_back(reco::reducePhiRange(seedPosition.phi()-addTrk.phi()));
       //dEta.push_back(seedPosition.eta()-addTrk.eta());
 
       dPhi.push_back(dPhiInSeed2nd);

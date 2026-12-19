@@ -17,7 +17,7 @@ process.source = cms.Source("PoolSource",
     # 'file:MiniAOD.root'
     #'/store/data/Run2022C/ParkingSingleMuon0/MINIAOD/PromptReco-v1/000/356/489/00000/4144d69c-dc68-4443-b307-765fdaaef674.root'
     #'/store/data/Run2022C/ParkingSingleMuon0/MINIAOD/PromptReco-v1/000/356/488/00000/05236315-30ed-4c16-9288-2a5b7c8786e0.root'
-    'file:MiniAODv4_1.root'
+    'file:MiniAODv6_1.root'
     #'/store/data/Run2022E/Muon/MINIAOD/PromptReco-v1/000/359/045/00000/f0d64bed-172f-470b-bdf3-7abc1be22c5d.root'
     #"/store/mc/Run3Summer22MiniAODv4/DYto2L-4Jets_MLL-50_TuneCP5_13p6TeV_madgraphMLM-pythia8/MINIAODSIM/130X_mcRun3_2022_realistic_v5-v2/2520000/017afd05-e111-41dc-9802-86e708952417.root"
     ),
@@ -37,7 +37,7 @@ process.printContent.verbose = True
 process.load("Configuration.Geometry.GeometryRecoDB_cff")
 process.load("Configuration.StandardSequences.MagneticField_cff")
 process.load("Configuration.StandardSequences.FrontierConditions_GlobalTag_cff")
-process.GlobalTag.globaltag = cms.string("130X_mcRun3_2022_realistic_v5")
+process.GlobalTag.globaltag = cms.string("150X_mcRun3_2024_realistic_v4")
 #process.GlobalTag.globaltag = cms.string("124X_dataRun3_Prompt_v4")
 #process.GlobalTag.globaltag = cms.string("124X_dataRun3_v15")
 

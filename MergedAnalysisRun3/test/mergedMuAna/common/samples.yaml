@@ -1,0 +1,90 @@
+# Samples, cross sections and luminosity (2022 preEE, production ../26.11.26_22preEE).
+# Edit values here; samples.py only loads this file.
+#
+# Dataset names = first column of ../26.11.26_22preEE/inputdata*.dat.
+# MC weight = genWeight * xsec * lumi / sum(genWeight over the datasets of one group).
+# A group = datasets of the SAME physics sample (nominal + ext) normalised together.
+# Colours are ROOT colour indices (kAzure-9 = 851, kOrange-4 = 796, ...).
+
+lumi_pb: 7980.4          # 2022 C+D golden JSON -- VERIFY with brilcalc
+
+# SingleMuon covers the early 2022C runs, Muon the rest (no run overlap).
+data: [SingleMuon_C, Muon_C, Muon_D]
+
+# xsec [pb] at 13.6 TeV = generator value from GenXSecAnalyzer on the 26.11.26 MINIAODSIM
+# (xsec/summary.txt; nominal and ext agree). Powheg tt/tW report the pre-decay xsec, so x BR with
+# BR(W->l nu) = 3 x 0.1086 = 0.3258: 2l2nu 0.3258^2 = 0.10615, l nu 2q 2 x 0.3258 x 0.6742 = 0.43931.
+# Generator-order values (NLO for powheg/amcatnlo), no NNLO k-factor; NOT checked against XSDB.
+backgrounds:
+  ZZ:
+    color: 851
+    groups:
+      - {datasets: [ZZ, ZZ_ext1], xsec: 1.390}
+  WZ:
+    color: 796
+    groups:
+      - {datasets: [WZ, WZ_ext1], xsec: 4.924}
+  WW:
+    color: 607
+    groups:
+      - {datasets: [WW, WW_ext1], xsec: 11.79}      # WWto2L2Nu powheg
+  DY:
+    color: 623
+    groups:
+      - {datasets: [DY_Jets, DY_Jets_ext1, DY_Jets_ext2], xsec: 6700.}   # 6697 / 6698 / 6706
+  W+jets:
+    color: 871
+    groups:
+      - {datasets: [W_Jets], xsec: 68290.}
+  tt2l:
+    color: 410
+    groups:
+      - {datasets: [TT_LL, TT_LL_ext], xsec: 80.90}    # 762.1 x 0.10615
+  tt1l:
+    color: 407
+    groups:
+      - {datasets: [TT_semiL, TT_semiL_ext1], xsec: 334.8}    # 762.1 x 0.43931
+  single t:
+    color: 423
+    groups:
+      - {datasets: [TW, TW_ext1], xsec: 3.820}                  # 35.99 x 0.10615
+      - {datasets: [TbarW, TbarW_ext1], xsec: 3.827}            # 36.05 x 0.10615
+      - {datasets: [TW_semi, TW_semi_ext1], xsec: 15.81}         # 35.99 x 0.43931
+      - {datasets: [TbarW_semi, TbarW_semi_ext1], xsec: 15.84}  # 36.05 x 0.43931
+      - {datasets: [TBbar-t-channel], xsec: 38.60}   # t -> b l nu included (madspin)
+      - {datasets: [TbarB-t-channel], xsec: 23.34}
+      - {datasets: [TBbar-s-channel], xsec: 2.278}
+      - {datasets: [TbarB-s-channel], xsec: 1.430}
+
+signals:
+  xsec_pb: 0.001         # reference cross section for every signal (1 fb), no theory value
+  plot_scale: 10         # signal curves in plots are drawn x this (cutflow table stays unscaled)
+  datasets:
+    - HToAATo4L_H250A0p4_22
+    - HToAATo4L_H250A1_22
+    - HToAATo4L_H250A2_22
+    - HToAATo4L_H250A5_22
+    - HToAATo4L_H250A10_22
+    - HToAATo4L_H750A0p4_22
+    - HToAATo4L_H750A1_22
+    - HToAATo4L_H750A2_22
+    - HToAATo4L_H750A5_22
+    - HToAATo4L_H750A10_22
+    - HToAATo4L_H2000A0p4_22
+    - HToAATo4L_H2000A1_22
+    - HToAATo4L_H2000A2_22
+    - HToAATo4L_H2000A5_22
+    - HToAATo4L_H2000A10_22
+  plot:                  # overlaid on the plots, per channel directory: dataset -> line colour
+    semiMerged3Mu:
+      HToAATo4L_H250A1_22: 1
+      HToAATo4L_H750A1_22: 2
+      HToAATo4L_H2000A1_22: 4
+    semiMerged3Mu_mmBDT:   # same as semiMerged3Mu, MM chosen by the merged-ID BDT
+      HToAATo4L_H250A1_22: 1
+      HToAATo4L_H750A1_22: 2
+      HToAATo4L_H2000A1_22: 4
+    semiMerged2E1Mu:       # A1: A->ee merges into one electron, so resolved ee needs larger mA
+      HToAATo4L_H250A10_22: 1
+      HToAATo4L_H750A10_22: 2
+      HToAATo4L_H2000A10_22: 4

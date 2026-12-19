@@ -1,1 +1,7 @@
 <bin file="testMuonIsolation.cc" name="testMergedRun3MuonIsolation"/>
+<bin file="testHighPtMuonTrigger.cc" name="testMergedRun3HighPtMuonTrigger"/>
+<bin file="testMetSnapshot.cc" name="testMergedRun3MetSnapshot">
+  <use name="DataFormats/PatCandidates"/>
+  <use name="DataFormats/METReco"/>
+</bin>
+<bin file="testGenTrigMatch.cc" name="testMergedRun3GenTrigMatch"/>

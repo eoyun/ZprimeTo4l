@@ -82,11 +82,11 @@ float ModifiedRecHitIsolation::getSum_(const reco::GsfElectron* emObject, const 
     const GlobalPoint pclu( theCaloPosition.x (), theCaloPosition.y (), theCaloPosition.z () );
     const float etaclus = pclu.eta();
     const float eta1stGSF = -( emObject->deltaEtaSeedClusterTrackAtVtx() - emObject->superCluster()->seed()->eta() );
-    const float phi1stGSF = reco::reduceRange( -( emObject->deltaPhiSuperClusterTrackAtVtx() - emObject->superCluster()->phi() ) );
+    const float phi1stGSF = reco::reducePhiRange( -( emObject->deltaPhiSuperClusterTrackAtVtx() - emObject->superCluster()->phi() ) );
     const float eta2ndGSF = (std::abs(dEtaInSeed2nd) > extRadius_)
                             ? eta1stGSF : -( dEtaInSeed2nd - emObject->superCluster()->seed()->eta() );
     const float phi2ndGSF = (std::abs(dPhiInSC2nd) > extRadius_)
-                            ? phi1stGSF : reco::reduceRange( -( dPhiInSC2nd - emObject->superCluster()->phi() ) );
+                            ? phi1stGSF : reco::reducePhiRange( -( dPhiInSC2nd - emObject->superCluster()->phi() ) );
     float r2 = intRadius_*intRadius_;
 
     std::vector< std::pair<DetId, float> >::const_iterator rhIt;

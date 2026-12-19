@@ -1377,9 +1377,6 @@ void MuonJpsi::analyze(const edm::Event& iEvent, const edm::EventSetup& iSetup) 
   edm::Handle<reco::BeamSpot> beamSpotHandle;
   iEvent.getByToken(beamspotToken_, beamSpotHandle);
 
-  const auto modifiedTrackIso = mergedMuonIso::modifiedTrackIsoValues(
-      *muonHandle, beamSpotHandle.isValid() ? beamSpotHandle.product() : nullptr);
-
   unsigned int nPassedFilters = 0;
 
   for (unsigned int iTrig = 0; iTrig < METfilterHandle.product()->size(); iTrig++) {
@@ -1434,6 +1431,8 @@ void MuonJpsi::analyze(const edm::Event& iEvent, const edm::EventSetup& iSetup) 
     }
   }
   if (isFired && pv){
+    const auto modifiedTrackIso = mergedMuonIso::modifiedTrackIsoValues(
+        *muonHandle, beamSpotHandle.isValid() ? beamSpotHandle.product() : nullptr, pv);
     const auto& aMET = metHandle->at(0);
     int index_isomu = -1;
     bool noIsoMuflag = true;

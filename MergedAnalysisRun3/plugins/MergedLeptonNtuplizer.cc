@@ -15,6 +15,8 @@
 #include "CommonTools/UtilAlgos/interface/TFileService.h"
 #include "DataFormats/Common/interface/View.h"
 #include "DataFormats/Common/interface/TriggerResults.h"
+#include "DataFormats/Common/interface/ValueMap.h"
+#include "DataFormats/GsfTrackReco/interface/GsfTrack.h"
 #include "DataFormats/PatCandidates/interface/Muon.h"
 #include "DataFormats/PatCandidates/interface/Electron.h"
 #include "DataFormats/PatCandidates/interface/MET.h"
@@ -27,6 +29,8 @@
 #include "SimDataFormats/PileupSummaryInfo/interface/PileupSummaryInfo.h"
 #include "ZprimeTo4l/MergedAnalysisRun3/interface/NtupleSchema.h"
 #include "ZprimeTo4l/MergedAnalysisRun3/interface/MuonIsolation.h"
+#include "ZprimeTo4l/MergedAnalysisRun3/interface/MetSnapshot.h"
+#include "ZprimeTo4l/MergedAnalysisRun3/interface/HighPtMuonTrigger.h"
 #include "TH1D.h"
 #include "TNamed.h"
 #include "TTree.h"
@@ -58,20 +62,24 @@ struct Columns {
 };
 
 struct MetColumns {
-  bool valid = false;
-  float pt = sch::missing, phi = sch::missing, sumEt = sch::missing;
+  mergedRun3::MetSnapshot values;
+  static void bookValues(TTree* tree, const std::string& prefix, mergedRun3::MetValues& v) {
+    tree->Branch((prefix + "valid").c_str(), &v.valid);
+    tree->Branch((prefix + "pt").c_str(), &v.pt);
+    tree->Branch((prefix + "phi").c_str(), &v.phi);
+    tree->Branch((prefix + "px").c_str(), &v.px);
+    tree->Branch((prefix + "py").c_str(), &v.py);
+    tree->Branch((prefix + "sumEt").c_str(), &v.sumEt);
+  }
   void book(TTree* tree, const std::string& prefix) {
-    tree->Branch((prefix + "valid").c_str(), &valid);
-    tree->Branch((prefix + "pt").c_str(), &pt);
-    tree->Branch((prefix + "phi").c_str(), &phi);
-    tree->Branch((prefix + "sumEt").c_str(), &sumEt);
+    bookValues(tree, prefix, values.nominal);
+    tree->Branch((prefix + "correctionSlots").c_str(), &values.correctionSlots);
+    tree->Branch((prefix + "legacyPayload").c_str(), &values.legacyPayload);
+    for (unsigned i = 0; i < mergedRun3::metLevels.size(); ++i)
+      bookValues(tree, prefix + mergedRun3::metLevels[i].name + "_", values.corrected[i]);
   }
   void read(const edm::Handle<edm::View<pat::MET>>& handle) {
-    valid = handle.isValid() && !handle->empty();
-    pt = phi = sumEt = sch::missing;
-    if (valid) {
-      pt = handle->at(0).pt(); phi = handle->at(0).phi(); sumEt = handle->at(0).sumEt();
-    }
+    values.read(handle.isValid() && !handle->empty() ? &handle->at(0) : nullptr);
   }
 };
 
@@ -95,12 +103,13 @@ private:
   void beginJob() override;
   void analyze(const edm::Event&, const edm::EventSetup&) override;
   void fillMuons(const edm::View<pat::Muon>&, const reco::Vertex&, const reco::BeamSpot*);
-  void fillElectrons(const edm::View<pat::Electron>&, const reco::Vertex&);
+  void fillElectrons(const edm::Event&, const edm::View<pat::Electron>&, const reco::Vertex&);
 
   const edm::ParameterSet config_;
   const bool isMC_;
   const double muPtMin_, muEtaMax_, eleEtaMax_, eleGapLo_, eleGapHi_;
   const unsigned minLeptons_;
+  const std::vector<std::string> singleHighPtMuonPaths_;
   const edm::EDGetTokenT<edm::View<pat::Muon>> muons_;
   const edm::EDGetTokenT<edm::View<pat::Electron>> electrons_;
   const edm::EDGetTokenT<edm::View<reco::Vertex>> vertices_;
@@ -112,11 +121,16 @@ private:
   const edm::EDGetTokenT<GenEventInfoProduct> generator_;
   const edm::EDGetTokenT<edm::View<PileupSummaryInfo>> pileup_;
   const edm::EDGetTokenT<edm::View<reco::GenParticle>> genParticles_;
+  const edm::EDGetTokenT<edm::ValueMap<reco::GsfTrackRef>> addGsfTrk_;
+  const edm::EDGetTokenT<edm::ValueMap<int>> seedGain_;
+  const edm::EDGetTokenT<edm::ValueMap<float>> modEcalIso_, modEcalIsoRun3_;
+  std::vector<edm::EDGetTokenT<edm::ValueMap<float>>> modHeepMaps_;  // electronModHeepMaps order
   TTree* tree_ = nullptr;
   TH1D* norm_ = nullptr;
   TH1D* cutflow_ = nullptr;
   Columns mu_, ele_;
   MetColumns met_, puppiMet_;
+  mergedRun3::HighPtMuonTrigger singleHighPtMuon_;
   unsigned run_ = 0, lumi_ = 0, nPV_ = 0, nMuon_ = 0, nElectron_ = 0;
   unsigned long long event_ = 0;
   double genWeight_ = 1.;
@@ -136,6 +150,7 @@ MergedLeptonNtuplizer::MergedLeptonNtuplizer(const edm::ParameterSet& cfg)
       eleEtaMax_(cfg.getParameter<double>("eleEtaMax")),
       eleGapLo_(cfg.getParameter<double>("eleGapLo")), eleGapHi_(cfg.getParameter<double>("eleGapHi")),
       minLeptons_(cfg.getParameter<unsigned>("minLeptons")),
+      singleHighPtMuonPaths_(cfg.getParameter<std::vector<std::string>>("singleHighPtMuonPaths")),
       muons_(consumes<edm::View<pat::Muon>>(cfg.getParameter<edm::InputTag>("srcMuon"))),
       electrons_(consumes<edm::View<pat::Electron>>(cfg.getParameter<edm::InputTag>("srcElectron"))),
       vertices_(consumes<edm::View<reco::Vertex>>(cfg.getParameter<edm::InputTag>("srcPV"))),
@@ -148,15 +163,28 @@ MergedLeptonNtuplizer::MergedLeptonNtuplizer(const edm::ParameterSet& cfg)
       triggerObjects_(consumes<edm::View<pat::TriggerObjectStandAlone>>(cfg.getParameter<edm::InputTag>("triggerObjects"))),
       generator_(consumes<GenEventInfoProduct>(cfg.getParameter<edm::InputTag>("generator"))),
       pileup_(consumes<edm::View<PileupSummaryInfo>>(cfg.getParameter<edm::InputTag>("pileup"))),
-      genParticles_(consumes<edm::View<reco::GenParticle>>(cfg.getParameter<edm::InputTag>("genParticles"))) {
+      genParticles_(consumes<edm::View<reco::GenParticle>>(cfg.getParameter<edm::InputTag>("genParticles"))),
+      addGsfTrk_(consumes<edm::ValueMap<reco::GsfTrackRef>>(cfg.getParameter<edm::InputTag>("addGsfTrk"))),
+      seedGain_(consumes<edm::ValueMap<int>>(cfg.getParameter<edm::InputTag>("seedGain"))),
+      modEcalIso_(consumes<edm::ValueMap<float>>(cfg.getParameter<edm::InputTag>("modEcalIso"))),
+      modEcalIsoRun3_(consumes<edm::ValueMap<float>>(cfg.getParameter<edm::InputTag>("modEcalIsoRun3"))) {
   usesResource("TFileService");
+  const auto modHeepModule = cfg.getParameter<std::string>("modHeepModule");
+  for (const auto& map : sch::electronModHeepMaps)
+    modHeepMaps_.push_back(consumes<edm::ValueMap<float>>(edm::InputTag(modHeepModule, map.label)));
+  if (singleHighPtMuonPaths_.empty())
+    throw cms::Exception("Configuration") << "singleHighPtMuonPaths must not be empty";
+  for (const auto& path : singleHighPtMuonPaths_)
+    if (path.compare(0, 4, "HLT_") != 0 || path.find_first_of("*?") != std::string::npos ||
+        path.find("_v") != std::string::npos)
+      throw cms::Exception("Configuration") << "Use an unversioned HLT base name: " << path;
   if (!(muPtMin_ > 0. && muEtaMax_ > 0. && eleGapLo_ >= 0. && eleGapHi_ > eleGapLo_ && eleEtaMax_ > eleGapHi_))
     throw cms::Exception("Configuration") << "Invalid lepton acceptance parameters";
 }
 
 void MergedLeptonNtuplizer::beginJob() {
   edm::Service<TFileService> fs;
-  tree_ = fs->make<TTree>("Events", "HighPt muons and acceptance electrons; merged ID deferred");
+  tree_ = fs->make<TTree>("Events", "HighPt muons and acceptance electrons; IDs stored, not applied");
   tree_->Branch("run", &run_); tree_->Branch("lumi", &lumi_); tree_->Branch("event", &event_);
   tree_->Branch("nPV", &nPV_); tree_->Branch("rho", &rho_);
   tree_->Branch("genWeight", &genWeight_); tree_->Branch("puTrue", &puTrue_); tree_->Branch("puValid", &puValid_);
@@ -166,6 +194,8 @@ void MergedLeptonNtuplizer::beginJob() {
   ele_.book(tree_, "electron_", sch::electronFloats, sch::electronInts);
   met_.book(tree_, "met_"); puppiMet_.book(tree_, "puppiMet_");
   tree_->Branch("hlt_names", &hltNames_); tree_->Branch("hlt_status", &hltStatus_);
+  tree_->Branch("hlt_passSingleHighPtMuon", &singleHighPtMuon_.pass);
+  tree_->Branch("hlt_singleHighPtMuon_status", &singleHighPtMuon_.status);
   tree_->Branch("filter_names", &filterNames_); tree_->Branch("filter_status", &filterStatus_);
   tree_->Branch("trigObj_pt", &triggerPt_); tree_->Branch("trigObj_eta", &triggerEta_);
   tree_->Branch("trigObj_phi", &triggerPhi_); tree_->Branch("trigObj_pdgId", &triggerId_);
@@ -211,12 +241,14 @@ void MergedLeptonNtuplizer::fillMuons(const edm::View<pat::Muon>& muons,
     trackerHighPt[i] = muon::isTrackerHighPtMuon(m, pv);
     const bool etaAccept = std::abs(m.eta()) <= muEtaMax_;
     // ResolvedMuCRanalyzer uses TuneP pt; MergedMuCRanalyzer uses reco pt.
-    in.inResolvedPool = etaAccept && tune->pt() >= muPtMin_ && (highPt[i] || trackerHighPt[i]);
-    mergedBaseline[i] = etaAccept && m.pt() >= muPtMin_ && highPt[i];
+    in.highPtId = highPt[i] || trackerHighPt[i];
+    in.inResolvedPool = etaAccept && tune->pt() >= muPtMin_ && in.highPtId;
+    in.inMergedPool = etaAccept && m.pt() >= muPtMin_ && in.highPtId;
+    mergedBaseline[i] = in.inMergedPool && highPt[i];
   }
   for (unsigned i = 0; i < muons.size(); ++i) {
     const auto& in = inputs[i];
-    if (!in.inResolvedPool && !mergedBaseline[i]) continue;
+    if (!in.inResolvedPool && !in.inMergedPool) continue;
     const auto& m = muons[i];
     mu_.row();
     mu_.i("index", i); mu_.i("charge", m.charge());
@@ -224,6 +256,7 @@ void MergedLeptonNtuplizer::fillMuons(const edm::View<pat::Muon>& muons,
     mu_.f("mass", m.mass()); mu_.f("energy", m.energy()); mu_.f("vz", m.vz());
     mu_.i("isHighPt", highPt[i]); mu_.i("isTrackerHighPt", trackerHighPt[i]);
     mu_.i("passMergedBaseline", mergedBaseline[i]); mu_.i("passResolvedAcceptance", in.inResolvedPool);
+    mu_.i("passMergedAcceptance", in.inMergedPool);
     mu_.i("isGlobal", m.isGlobalMuon()); mu_.i("isTracker", m.isTrackerMuon()); mu_.i("isPF", m.isPFMuon());
     mu_.i("isLoose", muon::isLooseMuon(m)); mu_.i("isMedium", muon::isMediumMuon(m));
     mu_.i("isTight", available(m.globalTrack()) && available(m.muonBestTrack()) && muon::isTightMuon(m, pv));
@@ -248,6 +281,9 @@ void MergedLeptonNtuplizer::fillMuons(const edm::View<pat::Muon>& muons,
       mu_.f("normChi2_global", m.globalTrack()->normalizedChi2());
     }
     mu_.i("numOfMatchedStations", m.numberOfMatchedStations()); mu_.i("numOfChambers", m.numberOfChambers());
+    mu_.i("tuneP_nValidMuonHits", tune->hitPattern().numberOfValidMuonHits());
+    mu_.i("expectedMatchedStations", m.expectedNnumberOfMatchedStations());
+    mu_.i("stationMask", m.stationMask()); mu_.i("nMatchedRPCLayers", m.numberOfMatchedRPCLayers());
     mu_.i("nMatches", m.numberOfMatches(reco::Muon::SegmentAndTrackArbitration));
     mu_.i("matchesValid", m.isMatchesValid()); mu_.i("qualityValid", m.isQualityValid());
     mu_.f("segCompatibility", muon::segmentCompatibility(m)); mu_.f("caloCompatibility", m.caloCompatibility());
@@ -260,13 +296,24 @@ void MergedLeptonNtuplizer::fillMuons(const edm::View<pat::Muon>& muons,
     mu_.f("had", e.had); mu_.f("hadS9", e.hadS9); mu_.f("hadMax", e.hadMax); mu_.f("ho", e.ho); mu_.f("hoS9", e.hoS9);
     mu_.i("trackIsoValid", in.isoValid);
     if (in.isoValid) mu_.f("trackiso", in.rawIso);
-    const auto studyIso = mergedRun3::modifiedIsolation(inputs, i, bs != nullptr, false);
-    const auto run2Iso = mergedRun3::modifiedIsolation(inputs, i, bs != nullptr, true);
+    // Three companion pools; all share the same validity (raw iso + beam spot).
+    using mergedRun3::IsoPool;
+    const auto studyIso = mergedRun3::modifiedIsolation(inputs, i, bs != nullptr, IsoPool::Study);
+    const auto run2Iso = mergedRun3::modifiedIsolation(inputs, i, bs != nullptr, IsoPool::Resolved);
+    const auto mergedIso = mergedRun3::modifiedIsolation(inputs, i, bs != nullptr, IsoPool::Merged);
     mu_.i("modifiedIsoValid", run2Iso.valid);
     mu_.f("modifiedtrackiso", studyIso.sumPt); mu_.f("modifiedIsoRun2", run2Iso.sumPt);
+    mu_.f("modifiedIsoMerged", mergedIso.sumPt);
     mu_.i("isoNeighborStudy", studyIso.neighborIndex); mu_.i("isoNeighborRun2", run2Iso.neighborIndex);
-    if (run2Iso.valid) mu_.f("relIsoRun2", run2Iso.sumPt / tune->pt());
-    mu_.i("passResolved", in.inResolvedPool && run2Iso.valid && run2Iso.sumPt / tune->pt() < 0.1);
+    mu_.i("isoNeighborMerged", mergedIso.neighborIndex);
+    // Relative isolation uses TuneP pT for every pool, as in both Run-2 analyzers.
+    auto relIso = [&](const mergedRun3::IsolationResult& r) { return r.sumPt / tune->pt(); };
+    if (studyIso.valid) mu_.f("relIsoStudy", relIso(studyIso));
+    if (run2Iso.valid) mu_.f("relIsoRun2", relIso(run2Iso));
+    if (mergedIso.valid) mu_.f("relIsoMerged", relIso(mergedIso));
+    mu_.i("passStudyIso", studyIso.valid && relIso(studyIso) < 0.1);
+    mu_.i("passResolved", in.inResolvedPool && run2Iso.valid && relIso(run2Iso) < 0.1);
+    mu_.i("passMergedIso", in.inMergedPool && mergedIso.valid && relIso(mergedIso) < 0.1);
     const bool pfValid = m.isPFMuon() && m.isPFIsolationValid() && m.pt() > 0.;
     mu_.i("pfIsoValid", pfValid);
     if (pfValid) {
@@ -277,14 +324,23 @@ void MergedLeptonNtuplizer::fillMuons(const edm::View<pat::Muon>& muons,
   nMuon_ = mu_.ints.at("index").size();
 }
 
-void MergedLeptonNtuplizer::fillElectrons(const edm::View<pat::Electron>& electrons, const reco::Vertex& pv) {
+void MergedLeptonNtuplizer::fillElectrons(const edm::Event& event, const edm::View<pat::Electron>& electrons,
+                                          const reco::Vertex& pv) {
   ele_.clear();
+  // Required: missing producers fail loudly instead of filling silent sentinels.
+  const auto& addGsf = event.get(addGsfTrk_);
+  const auto& seedGain = event.get(seedGain_);
+  const auto& ecalIso = event.get(modEcalIso_);
+  const auto& ecalIsoRun3 = event.get(modEcalIsoRun3_);
+  std::vector<const edm::ValueMap<float>*> modHeep;
+  for (const auto& token : modHeepMaps_) modHeep.push_back(&event.get(token));
   for (unsigned i = 0; i < electrons.size(); ++i) {
     const auto& e = electrons[i];
+    const auto ref = electrons.refAt(i);
     if (!available(e.superCluster())) continue;
     const double etaSC = std::abs(e.superCluster()->eta());
     if (etaSC > eleEtaMax_ || (etaSC > eleGapLo_ && etaSC < eleGapHi_)) continue;
-    // Run-2 pre-ID acceptance. No electron ID or ET hard cut until Run-3 HEEP is integrated.
+    // Run-2 pre-ID acceptance. IDs below are evaluated and stored, never applied as cuts.
     ele_.row(); ele_.i("index", i); ele_.i("charge", e.charge());
     ele_.f("pt", e.pt()); ele_.f("eta", e.eta()); ele_.f("phi", e.phi());
     ele_.f("mass", e.mass()); ele_.f("energy", e.energy()); ele_.f("et", e.et());
@@ -303,7 +359,23 @@ void MergedLeptonNtuplizer::fillElectrons(const edm::View<pat::Electron>& electr
       ele_.i("missingHits", e.gsfTrack()->hitPattern().numberOfLostHits(reco::HitPattern::MISSING_INNER_HITS));
       ele_.f("dxy", e.gsfTrack()->dxy(pv.position())); ele_.f("dz", e.gsfTrack()->dz(pv.position()));
     }
-    ele_.i("modifiedHeepRun3Valid", 0);  // passModifiedHeepRun3 remains -1 (not evaluated).
+    ele_.i("seedGain", seedGain[ref]);
+    // VID results embedded by egammaPostRecoSeq; electronID throws if an ID is absent.
+    ele_.i("passHeepV70", e.electronID("heepElectronID-HEEPV70") > 0.5);
+    ele_.i("heepV70Bitmap", e.userInt("heepElectronID-HEEPV70"));
+    ele_.i("passModHeep", e.electronID("modifiedHeepElectronID") > 0.5);
+    ele_.i("modHeepBitmap", e.userInt("modifiedHeepElectronID"));
+    ele_.i("passModifiedHEEPRun3ID", e.electronID("ModifiedHEEPRun3ID") > 0.5);
+    ele_.i("bitmapModifiedHEEPRun3ID", e.userInt("ModifiedHEEPRun3ID"));
+    ele_.f("modEcalHcalIso", ecalIso[ref]); ele_.f("modEcalHcalIsoRun3", ecalIsoRun3[ref]);
+    for (unsigned k = 0; k < modHeep.size(); ++k)
+      ele_.f(sch::electronModHeepMaps[k].branch, (*modHeep[k])[ref]);
+    // Partner sharing the additional GSF track (merged electron); MiniAOD index, -1 if none.
+    const auto addTrk = addGsf[ref];
+    if (trackValid && addTrk.isNonnull() && addTrk != e.gsfTrack()) {
+      for (unsigned j = 0; j < electrons.size(); ++j)
+        if (j != i && electrons[j].gsfTrack() == addTrk) { ele_.i("addGsfIdx", j); break; }
+    }
   }
   nElectron_ = ele_.ints.at("index").size();
 }
@@ -320,11 +392,12 @@ void MergedLeptonNtuplizer::analyze(const edm::Event& event, const edm::EventSet
   rho_ = event.get(rhoToken_);
   const auto bs = event.getHandle(beamSpot_); beamSpotValid_ = bs.isValid();
   fillMuons(event.get(muons_), pv, beamSpotValid_ ? bs.product() : nullptr);
-  fillElectrons(event.get(electrons_), pv);
+  fillElectrons(event, event.get(electrons_), pv);
   if (nMuon_ + nElectron_ < minLeptons_) return;
   met_.read(event.getHandle(metToken_)); puppiMet_.read(event.getHandle(puppiMetToken_));
   const auto& hlt = event.get(hltToken_);
   triggerStatus(event, hlt, hltNames_, hltStatus_);
+  singleHighPtMuon_.read(singleHighPtMuonPaths_, hltNames_, hltStatus_);
   triggerStatus(event, event.get(filterToken_), filterNames_, filterStatus_);
   triggerPt_.clear(); triggerEta_.clear(); triggerPhi_.clear(); triggerId_.clear();
   triggerPaths_.clear(); triggerLabels_.clear(); triggerPathOffsets_ = {0}; triggerLabelOffsets_ = {0};

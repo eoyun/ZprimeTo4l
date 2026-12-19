@@ -821,9 +821,6 @@ void MergedMuon::analyze(const edm::Event& iEvent, const edm::EventSetup& iSetup
   edm::Handle<reco::BeamSpot> beamSpotHandle;
   iEvent.getByToken(beamspotToken_, beamSpotHandle);
 
-  const auto modifiedTrackIso = mergedMuonIso::modifiedTrackIsoValues(
-      *muonHandle, beamSpotHandle.isValid() ? beamSpotHandle.product() : nullptr);
-
   std::vector<reco::GenParticleRef> promptMuons;
   std::vector<reco::GenParticleRef> Muons;
 
@@ -875,6 +872,8 @@ void MergedMuon::analyze(const edm::Event& iEvent, const edm::EventSetup& iSetup
     }
   }
   if (pv){
+    const auto modifiedTrackIso = mergedMuonIso::modifiedTrackIsoValues(
+        *muonHandle, beamSpotHandle.isValid() ? beamSpotHandle.product() : nullptr, pv);
     const auto& ttBuilder = iSetup.getData(ttbToken_);
     std::vector<bool> usedPrompt(promptMuons.size(), false);
     for (size_t i = 0; i < promptMuons.size(); ++i) {

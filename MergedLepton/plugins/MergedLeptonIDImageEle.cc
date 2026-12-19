@@ -505,7 +505,7 @@ void MergedLeptonIDImageEle::analyze(const edm::Event& iEvent, const edm::EventS
     //calculate 1st and 2nd ele position
     //
     //float eta_1st = seedPosition.eta() - electron.deltaEtaSeedClusterTrackAtCalo();
-    //float phi_1st = reco::reduceRange( seedPosition.phi() - electron.deltaPhiSeedClusterTrackAtCalo());
+    //float phi_1st = reco::reducePhiRange( seedPosition.phi() - electron.deltaPhiSeedClusterTrackAtCalo());
     
     //auto beamSpot = beamSpotHandle.product();
 
@@ -524,7 +524,7 @@ void MergedLeptonIDImageEle::analyze(const edm::Event& iEvent, const edm::EventS
       //continue;
 
     //float eta_2nd = -( dEtaInSeed2nd - electron.superCluster()->seed()->eta() );
-    //float phi_2nd = reco::reduceRange( -( dPhiInSC2nd - electron.superCluster()->phi() ) );
+    //float phi_2nd = reco::reducePhiRange( -( dPhiInSC2nd - electron.superCluster()->phi() ) );
 
     // eta phi to x y
    // float radius_1st = 295./sinh(eta_1st);

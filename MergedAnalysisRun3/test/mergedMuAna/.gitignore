@@ -1,0 +1,11 @@
+condor/filelists/
+condor/chunks/
+condor/jobs.txt
+condor/logs/
+condor/out/
+plots/
+__pycache__/
+condor/jobs_resub.txt
+condor/submit_resub.sub
+condor/logs_old/
+old_noM4mu/

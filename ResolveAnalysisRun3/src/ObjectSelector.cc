@@ -61,8 +61,8 @@ bool isMuonNeighbor(const Muon& self, const Muon& other, const Config& cfg) {
   const double drMax2 = cfg.muon.neighbor.drMax * cfg.muon.neighbor.drMax;
   if (dr2 > drMax2 || dr2 < drMin2) return false;
   if (std::abs(self.recoVz - other.innerVz) > cfg.muon.neighbor.dzMax) return false;
-  // 기존 checkIso 는 signed dxy 를 그대로 비교(> 면 탈락). 재현.
-  if (other.innerDxyBS > cfg.muon.neighbor.dxyBSMax) return false;
+  // reco isolationR03 (TrackExtractor) 와 동일하게 |dxy(BS)| 로 비교.
+  if (std::abs(other.innerDxyBS) > cfg.muon.neighbor.dxyBSMax) return false;
   return true;
 }
 

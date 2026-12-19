@@ -10,4 +10,8 @@ __init__.py
 ./MergedLepton/test/26*
 ./Analysis/test/26*
 ./ResolvedAnalysisRun3/test/26*
+./MergedAnalysisRun3/test/26*
 *.dat
+*.log
+*.out
+*.err

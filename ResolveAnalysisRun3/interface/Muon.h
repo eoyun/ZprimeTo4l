@@ -33,7 +33,7 @@ struct Muon {
   double innerEta   = 0.;  // inner-track eta (deltaR 기준: neighbor)
   double innerPhi   = 0.;  // inner-track phi
   double innerVz    = 0.;  // [cm] inner-track vertex z (dz 비교: neighbor)
-  double innerDxyBS = 0.;  // [cm] inner-track signed dxy wrt beamspot (neighbor)
+  double innerDxyBS = 0.;  // [cm] inner-track signed dxy wrt beamspot (neighbor; cut on |dxy|)
 
   // --- ID 입력변수 (nominal Plan1 에선 미사용, 향후 threshold 스캔용) ---
   double relPtErr        = 0.;
